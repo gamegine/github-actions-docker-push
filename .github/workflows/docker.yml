@@ -211,13 +211,32 @@ jobs:
         env:
           IMAGES: ${{ steps.cosign.outputs.images }}
         run: |
+          echo "repository=${{ github.repository }}"
+          echo "workflow_ref=${{ github.workflow_ref }}"
+          echo "job.workflow_ref=${{ job.workflow_ref }}"
+
+          echo "^https://github\.com/${{ github.repository }}/\.github/workflows/[^@]+@refs/(heads|tags)/.+$"
+          echo "^https://github\.com/${{ job.workflow_ref }}$"
+
           while IFS= read -r image; do
             echo "Verifying $image"
-            cosign verify \
-              "$image" \
-              --certificate-identity-regexp "^https://github\.com/${{ github.repository }}/\.github/workflows/[^@]+@refs/(heads|tags)/.+$" \
-              --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+            for attempt in $(seq 1 3); do
+              if cosign verify \
+                "$image" \
+                --certificate-identity "https://github.com/${{ job.workflow_ref }}" \
+                --certificate-oidc-issuer "https://token.actions.githubusercontent.com"; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "::error::Signature verification failed for $image"
+                exit 1
+              fi
+              echo "Signature not available yet (attempt $attempt/3). Retrying in 1 seconds..."
+              sleep 1
+            done
           done <<< "$IMAGES"
+          # --certificate-identity-regexp "^https://github\.com/${{ github.repository }}/\.github/workflows/[^@]+@refs/(heads|tags)/.+$" \
+
       - name: Warning - signature verification failed
         if: ${{ steps.verify-signature.outcome == 'failure' }}
         run: |
