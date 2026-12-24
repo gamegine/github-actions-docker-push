@@ -1,0 +1,43 @@
+name: CI Publish Docker image
+
+on:
+  workflow_dispatch: # Manual trigger from GitHub Actions UI
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - '*'
+    paths-ignore:
+      - '.github/**'
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+  packages: write # Required for push to GitHub Registry (GHCR)
+  attestations: write # Required for provenance
+  id-token: write # Required for modern attestations/provenances (OIDC)
+  artifact-metadata: write # Required to create the artifact storage record.
+
+jobs:
+  publish:
+    uses: ./.github/workflows/docker.yml
+    with:
+      DOCKER_IMAGES: ${{ vars.DOCKER_IMAGES }}
+      USE_GITHUB_REGISTRY: ${{ vars.USE_GITHUB_REGISTRY == 'true' }}
+      DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
+      DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
+      DOCKER_REGISTRY_USERNAME: ${{ vars.DOCKER_REGISTRY_USERNAME }}
+      DOCKER_PLATFORMS: ${{ vars.DOCKER_PLATFORMS }}
+      BUILDX_CONFIG: ${{ vars.BUILDX_CONFIG }}
+    secrets:
+      DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+      DOCKER_REGISTRY_TOKEN: ${{ secrets.DOCKER_REGISTRY_TOKEN }}
+      #GITHUB_TOKEN: # GitHub automatically creates it for every workflow run
