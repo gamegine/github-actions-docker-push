@@ -163,6 +163,10 @@ jobs:
         # GitHub Actions OIDC identities (no private keys required).
         if: github.event_name != 'pull_request'
         uses: sigstore/cosign-installer@v4.1.2
+
+      - name: cosign version
+        run: cosign version
+
       - name: Prepare images for Cosign
         id: cosign
         if: github.event_name != 'pull_request'
@@ -187,6 +191,19 @@ jobs:
               echo "Signing $image"
               cosign sign --yes "$image"
             done <<< "$IMAGES"
+
+      - name: cosign tree
+        env:
+          IMAGES: ${{ steps.cosign.outputs.images }}
+        run: |
+            while IFS= read -r image; do
+              echo "cosign tree $image"
+              cosign tree "$image"
+              echo sleep 5
+              sleep 5
+              cosign tree "$image"
+            done <<< "$IMAGES"
+
       - name: Verify signature
         id: verify-signature
         if: github.event_name != 'pull_request'
