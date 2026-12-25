@@ -191,19 +191,6 @@ jobs:
               echo "Signing $image"
               cosign sign --yes "$image"
             done <<< "$IMAGES"
-
-      - name: cosign tree
-        env:
-          IMAGES: ${{ steps.cosign.outputs.images }}
-        run: |
-            while IFS= read -r image; do
-              echo "cosign tree $image"
-              cosign tree "$image"
-              echo sleep 5
-              sleep 5
-              cosign tree "$image"
-            done <<< "$IMAGES"
-
       - name: Verify signature
         id: verify-signature
         if: github.event_name != 'pull_request'
@@ -236,7 +223,18 @@ jobs:
             done
           done <<< "$IMAGES"
           # --certificate-identity-regexp "^https://github\.com/${{ github.repository }}/\.github/workflows/[^@]+@refs/(heads|tags)/.+$" \
-
+      - name: cosign tree
+        if: ${{ steps.verify-signature.outcome == 'failure' }}
+        env:
+          IMAGES: ${{ steps.cosign.outputs.images }}
+        run: |
+            while IFS= read -r image; do
+              echo "cosign tree $image"
+              cosign tree "$image"
+              echo sleep 5
+              sleep 5
+              cosign tree "$image"
+            done <<< "$IMAGES"
       - name: Warning - signature verification failed
         if: ${{ steps.verify-signature.outcome == 'failure' }}
         run: |
